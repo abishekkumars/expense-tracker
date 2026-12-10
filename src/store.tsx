@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { completeSignIn, getToken, signIn, signOut } from './lib/auth';
+import { canRenewSilently, completeSignIn, getToken, signIn, signOut, tokenMsLeft } from './lib/auth';
 import { loadCache, saveCache } from './lib/cache';
 import { setTimeZone } from './lib/dates';
 import { createDemoSheets, DEMO_SHEET_ID } from './lib/demo';
@@ -73,9 +73,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   // Finish a Google sign-in redirect, once, at startup.
   useEffect(() => {
     const result = completeSignIn();
-    if (result && 'error' in result) toast(result.error, 'error');
+    if (result && 'error' in result) {
+      if (result.silent) setNeedsSignIn(true);
+      toast(result.error, result.silent ? 'info' : 'error');
+    }
     if (result && 'ok' in result) {
-      toast('Signed in with Google');
+      if (!result.silent) toast('Signed in with Google');
       setTokenTick((n) => n + 1);
     }
   }, [toast]);
@@ -135,6 +138,29 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
   }, [repo, spreadsheetId, settings.demo]);
 
+  /**
+   * Google access lasts an hour. Renew it without asking (a quick redirect that comes straight back)
+   * when the app opens, comes to the foreground or is about to run out. Never while a form is open.
+   */
+  const busyRef = useRef(busy);
+  busyRef.current = busy;
+  const renewSilently = useCallback((): boolean => {
+    if (settings.demo || !sheetIdOf(settings)) return false;
+    const clientId = effectiveClientId(settings);
+    if (!clientId || !canRenewSilently() || !navigator.onLine) return false;
+    if (busyRef.current || document.body.classList.contains('modal-open')) return false;
+    signIn(clientId, { silent: true });
+    return true;
+  }, [settings]);
+
+  useEffect(() => {
+    const check = () => {
+      if (document.visibilityState === 'visible' && getToken() && tokenMsLeft() < 4 * 60_000) renewSilently();
+    };
+    const timer = window.setInterval(check, 30_000);
+    return () => window.clearInterval(timer);
+  }, [renewSilently]);
+
   // Show the cached copy immediately, then refresh from the sheet.
   useEffect(() => {
     if (!spreadsheetId) {
@@ -145,21 +171,24 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const cached = loadCache(spreadsheetId);
       setSnapshot(cached);
       if (!getToken()) {
-        setNeedsSignIn(true);
+        if (!renewSilently()) setNeedsSignIn(true);
         return;
       }
     }
     void reload();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [spreadsheetId, settings.demo, reload]);
 
   // Refresh when the app comes back to the foreground (e.g. after paying with UPI).
   useEffect(() => {
     const onVisible = () => {
-      if (document.visibilityState === 'visible' && signedIn && !busy) void reload();
+      if (document.visibilityState !== 'visible' || busy) return;
+      if (!settings.demo && tokenMsLeft() < 5 * 60_000 && renewSilently()) return;
+      if (signedIn) void reload();
     };
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);
-  }, [reload, signedIn, busy]);
+  }, [reload, signedIn, busy, settings.demo, renewSilently]);
 
   const run = useCallback<Store['run']>(
     async (label, fn, opts = {}) => {

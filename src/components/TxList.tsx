@@ -1,6 +1,7 @@
 import { todayString } from '../lib/dates';
 import { dayLabel, money, timeLabel } from '../lib/format';
 import type { Tx } from '../lib/model';
+import { Icon } from './Icon';
 import { categoryColor, categoryGlyph } from './palette';
 
 export function TxRow({ tx, onOpen }: { tx: Tx; onOpen?: (tx: Tx) => void }) {
@@ -31,7 +32,7 @@ export function TxRow({ tx, onOpen }: { tx: Tx; onOpen?: (tx: Tx) => void }) {
   );
 }
 
-export function TxList({ txs, onOpen, limit, empty }: { txs: Tx[]; onOpen?: (tx: Tx) => void; limit?: number; empty?: string }) {
+export function TxList({ txs, onOpen, limit, empty, onMore }: { txs: Tx[]; onOpen?: (tx: Tx) => void; limit?: number; empty?: string; onMore?: () => void }) {
   const shown = limit ? txs.slice(0, limit) : txs;
   if (!shown.length) return <p className="empty">{empty ?? 'No transactions.'}</p>;
 
@@ -74,7 +75,15 @@ export function TxList({ txs, onOpen, limit, empty }: { txs: Tx[]; onOpen?: (tx:
           ))}
         </section>
       ))}
-      {limit && txs.length > limit ? <p className="more muted">{txs.length - limit} more</p> : null}
+      {limit && txs.length > limit ? (
+        onMore ? (
+          <button className="more-btn" onClick={onMore} type="button">
+            See all {txs.length.toLocaleString()} transactions <Icon name="right" size={16} />
+          </button>
+        ) : (
+          <p className="more muted">{txs.length - limit} more</p>
+        )
+      ) : null}
     </div>
   );
 }

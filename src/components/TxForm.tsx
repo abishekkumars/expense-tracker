@@ -3,6 +3,8 @@ import { parseWall, toWallString } from '../lib/dates';
 import type { Account, CategoryTree, TxInput } from '../lib/model';
 import { TX_TYPES, type TxType } from '../lib/schema';
 import { Icon } from './Icon';
+import { categoryColor } from './palette';
+import { Select } from './Select';
 import { Sheet } from './Sheet';
 
 interface Props {
@@ -78,6 +80,7 @@ export function TxForm({ open, title, initial, categories, accounts, allTags, sa
   const categoryOptions = tree.map((n) => n.name);
   if (form.category && !categoryOptions.includes(form.category)) categoryOptions.unshift(form.category);
   const subOptions = node ? [...node.subs] : [];
+  const accountOptions = accounts.map((a) => ({ value: a.name, hint: a.currency !== 'INR' ? a.currency : undefined }));
   if (form.subCategory && !subOptions.includes(form.subCategory)) subOptions.unshift(form.subCategory);
 
   return (
@@ -146,23 +149,23 @@ export function TxForm({ open, title, initial, categories, accounts, allTags, sa
           />
         </label>
 
-        <div className="grid2">
+        <div className="grid2 stack-phone">
           <label className="field">
             <span>Date and time</span>
             <input id="tx-time" type="datetime-local" step={1} value={toLocalInput(form.time)} disabled={lockBankFields} onChange={(e) => set({ time: fromLocalInput(e.target.value) || form.time })} />
           </label>
-          <label className="field">
+          <div className="field">
             <span>{type === 'Transfer' ? 'From account' : 'Account'}</span>
-            <input id="tx-account" list="tx-accounts" value={form.account} disabled={lockBankFields} onChange={(e) => set({ account: e.target.value })} autoComplete="off" />
-          </label>
+            <Select id="tx-account" label={type === 'Transfer' ? 'From account' : 'Account'} value={form.account} options={accountOptions} disabled={lockBankFields} allowCustom onChange={(account) => set({ account })} placeholder="Choose account" />
+          </div>
         </div>
 
         {type === 'Transfer' && (
           <div className="grid2">
-            <label className="field">
+            <div className="field">
               <span>To account</span>
-              <input id="tx-account2" list="tx-accounts" value={form.account2 ?? ''} onChange={(e) => set({ account2: e.target.value })} autoComplete="off" />
-            </label>
+              <Select id="tx-account2" label="To account" value={form.account2 ?? ''} options={accountOptions.filter((a) => a.value !== form.account)} allowCustom onChange={(account2) => set({ account2 })} placeholder="Choose account" />
+            </div>
             <label className="field">
               <span>Amount received</span>
               <input
@@ -175,35 +178,16 @@ export function TxForm({ open, title, initial, categories, accounts, allTags, sa
             </label>
           </div>
         )}
-        <datalist id="tx-accounts">
-          {accounts.map((a) => (
-            <option key={a.name} value={a.name} />
-          ))}
-        </datalist>
 
         <div className="grid2">
-          <label className="field">
+          <div className="field">
             <span>Category</span>
-            <select id="tx-category" value={form.category} onChange={(e) => set({ category: e.target.value, subCategory: '' })}>
-              <option value="">Choose…</option>
-              {categoryOptions.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="field">
+            <Select id="tx-category" label="Category" value={form.category} options={categoryOptions.map((c) => ({ value: c, color: categoryColor(c) }))} onChange={(category) => set({ category, subCategory: '' })} />
+          </div>
+          <div className="field">
             <span>Sub category</span>
-            <select id="tx-subcategory" value={form.subCategory} onChange={(e) => set({ subCategory: e.target.value })} disabled={!subOptions.length}>
-              <option value="">{subOptions.length ? 'Choose…' : '—'}</option>
-              {subOptions.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
-          </label>
+            <Select id="tx-subcategory" label="Sub category" value={form.subCategory} options={subOptions} onChange={(subCategory) => set({ subCategory })} disabled={!subOptions.length} placeholder={subOptions.length ? 'Choose…' : '—'} />
+          </div>
         </div>
 
         <label className="field">

@@ -1,7 +1,9 @@
 import type { CategoryTree } from '../lib/model';
 import { TX_TYPES, type TxType } from '../lib/schema';
+import { categoryColor } from './palette';
+import { Select } from './Select';
 
-/** Category + sub category selects for one transaction type. */
+/** Category + sub category pickers for one transaction type. */
 export function CategoryPicker({
   tree,
   type,
@@ -27,28 +29,14 @@ export function CategoryPicker({
 
   return (
     <div className={compact ? 'grid2 tight' : 'grid2'}>
-      <label className="field">
+      <div className="field">
         {!compact && <span>Category</span>}
-        <select value={category} onChange={(e) => onChange(e.target.value, '')} aria-label="Category">
-          <option value="">Choose…</option>
-          {cats.map((c) => (
-            <option key={c} value={c}>
-              {c}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="field">
+        <Select label="Category" value={category} options={cats.map((c) => ({ value: c, color: categoryColor(c) }))} onChange={(v) => onChange(v, '')} />
+      </div>
+      <div className="field">
         {!compact && <span>Sub category</span>}
-        <select value={subCategory} onChange={(e) => onChange(category, e.target.value)} disabled={!subs.length} aria-label="Sub category">
-          <option value="">{subs.length ? 'Choose…' : '—'}</option>
-          {subs.map((s) => (
-            <option key={s} value={s}>
-              {s}
-            </option>
-          ))}
-        </select>
-      </label>
+        <Select label="Sub category" value={subCategory} options={subs} onChange={(v) => onChange(category, v)} disabled={!subs.length} placeholder={subs.length ? 'Choose…' : '—'} />
+      </div>
     </div>
   );
 }

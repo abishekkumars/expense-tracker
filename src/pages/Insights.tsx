@@ -1,19 +1,31 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { BarChart, DonutChart } from '../components/Charts';
+import { useEditor } from '../components/Editor';
+import { TxList } from '../components/TxList';
+import { useSessionState } from '../lib/session';
+import { CustomInsights, hasCustomSpec } from './CustomInsights';
 import { categoryColor } from '../components/palette';
 import { addMonths, nowWall } from '../lib/dates';
-import { compactMoney, money, monthLabel } from '../lib/format';
+import { compactMoney, money, monthLabel, plural } from '../lib/format';
 import { useStore } from '../store';
 import { byCategory } from './Dashboard';
 
-type Range = 1 | 3 | 6 | 12;
+type Range = 1 | 3 | 6 | 12 | 'custom';
+const PAGE = 40;
 
 export function Insights() {
-  const { snapshot } = useStore();
+  const { snapshot, settings } = useStore();
+  const editor = useEditor();
   const txs = snapshot?.txs ?? [];
   const now = nowWall();
-  const [months, setMonths] = useState<Range>(6);
-  const [focus, setFocus] = useState<string | null>(null);
+  // Kept for the whole session, so switching tabs and coming back shows the same view.
+  const [range, setRange] = useSessionState<Range>('et.ins.range', 6);
+  const [focus, setFocus] = useSessionState<string | null>('et.ins.focus', null);
+  const [subFocus, setSubFocus] = useSessionState<string | null>('et.ins.subFocus', null);
+  const [openFilter, setOpenFilter] = useState(false);
+  const [shown, setShown] = useState(PAGE);
+  const months = range === 'custom' ? 6 : range;
+  useEffect(() => setShown(PAGE), [focus, subFocus, range]);
 
   const buckets = useMemo(() => {
     const out: Array<{ key: string; label: string; expense: number; income: number }> = [];
@@ -89,6 +101,48 @@ export function Insights() {
 
   const maxCat = cats[0]?.[1] ?? 1;
 
+  const focusTxs = useMemo(
+    () =>
+      focus
+        ? inRange
+            .filter((t) => t.type === 'Expense' && (t.category || 'Uncategorized') === focus && (!subFocus || (t.subCategory || '—') === subFocus))
+            .sort((a, b) => (a.time < b.time ? 1 : a.time > b.time ? -1 : 0))
+        : [],
+    [inRange, focus, subFocus]
+  );
+  const rangeName = months === 1 ? monthLabel(now.y, now.m) : `last ${months} months`;
+
+  const chooseRange = (r: Range) => {
+    if (r === 'custom' && !hasCustomSpec()) setOpenFilter(true);
+    setRange(r);
+  };
+
+  const rangeButtons = (
+    <div className="seg compact" role="radiogroup" aria-label="Range">
+      {([1, 3, 6, 12, 'custom'] as Range[]).map((m) => (
+        <button key={m} type="button" role="radio" aria-checked={range === m} className={`seg-btn ${range === m ? 'on' : ''}`} onClick={() => chooseRange(m)}>
+          {m === 'custom' ? 'Custom' : `${m}M`}
+        </button>
+      ))}
+    </div>
+  );
+
+  if (range === 'custom') {
+    return (
+      <div className="page">
+        <header className="page-head">
+          <div>
+            <p className="eyebrow">Insights</p>
+            <h1>Custom</h1>
+          </div>
+          {rangeButtons}
+        </header>
+        <CustomInsights editor={editor} openFilter={openFilter} onFilterShown={() => setOpenFilter(false)} />
+        {editor.element}
+      </div>
+    );
+  }
+
   return (
     <div className="page">
       <header className="page-head">
@@ -96,13 +150,7 @@ export function Insights() {
           <p className="eyebrow">Insights</p>
           <h1>Trends</h1>
         </div>
-        <div className="seg compact" role="radiogroup" aria-label="Range">
-          {([1, 3, 6, 12] as Range[]).map((m) => (
-            <button key={m} type="button" role="radio" aria-checked={months === m} className={`seg-btn ${months === m ? 'on' : ''}`} onClick={() => setMonths(m)}>
-              {m}M
-            </button>
-          ))}
-        </div>
+        {rangeButtons}
       </header>
 
       <section className="stats three">
@@ -143,7 +191,14 @@ export function Insights() {
           <div className="card-head">
             <h2>{focus ? focus : 'By category'}</h2>
             {focus && (
-              <button className="link" onClick={() => setFocus(null)} type="button">
+              <button
+                className="link"
+                onClick={() => {
+                  setFocus(null);
+                  setSubFocus(null);
+                }}
+                type="button"
+              >
                 All categories
               </button>
             )}
@@ -154,20 +209,31 @@ export function Insights() {
           <ul className="bars">
             {(focus ? subs : cats).map(([name, value]) => (
               <li key={name}>
-                <button type="button" onClick={() => !focus && setFocus(name)} disabled={!!focus}>
+                <button
+                  type="button"
+                  className={focus && subFocus && subFocus !== name ? 'dim' : ''}
+                  aria-pressed={focus ? subFocus === name : undefined}
+                  onClick={() => {
+                    if (!focus) {
+                      setFocus(name);
+                      setSubFocus(null);
+                    } else setSubFocus(subFocus === name ? null : name);
+                  }}
+                >
                   <span className="bar-label">
                     <span className="dot" style={{ background: focus ? undefined : categoryColor(name) }} />
                     {name}
                   </span>
                   <span className="bar-value">{money(value)}</span>
                   <span className="bar-track">
-                    <span className="bar-fill" style={{ width: `${(value / (focus ? subs[0][1] : maxCat)) * 100}%`, background: focus ? '#7c6cff' : categoryColor(name) }} />
+                    <span className="bar-fill" style={{ width: `${(value / (focus ? subs[0][1] : maxCat)) * 100}%`, background: focus ? settings.accent : categoryColor(name) }} />
                   </span>
                 </button>
               </li>
             ))}
             {!cats.length && <p className="empty">No spending in this range.</p>}
           </ul>
+          {!focus && cats.length > 0 && <p className="muted small chart-tip">Tap a category to see its transactions.</p>}
         </div>
 
         <div className="stack">
@@ -193,6 +259,27 @@ export function Insights() {
         </div>
       </section>
 
+      {focus && (
+        <div className="card glass list-card focus-list">
+          <div className="card-head">
+            <h2>
+              {focus}
+              {subFocus ? ` › ${subFocus}` : ''}
+            </h2>
+            <span className="muted small">{rangeName}</span>
+          </div>
+          <p className="muted small list-sum">
+            {plural(focusTxs.length, 'transaction')} · {money(focusTxs.reduce((s, t) => s + t.amount, 0))}
+          </p>
+          <TxList txs={focusTxs.slice(0, shown)} onOpen={editor.open} empty="No transactions in this range." />
+          {focusTxs.length > shown && (
+            <button className="btn ghost block" onClick={() => setShown((n) => n + PAGE)} type="button">
+              Show more ({focusTxs.length - shown} left)
+            </button>
+          )}
+        </div>
+      )}
+
       <div className="card glass">
         <div className="card-head">
           <h2>Top places</h2>
@@ -209,6 +296,7 @@ export function Insights() {
           ))}
         </ul>
       </div>
+      {editor.element}
     </div>
   );
 }

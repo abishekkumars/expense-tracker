@@ -177,7 +177,7 @@ export function Settings() {
         <p className="muted small">
           “Set up” adds whatever is missing: the Review, Rules, Categories, Accounts, Filters and Deleted tabs, this month’s tab, and the ID / Source / Updated At / Tags columns. It never edits or removes your existing rows.
         </p>
-        {!signedIn || settings.demo ? null : expires ? <p className="muted small">Google access lasts an hour at a time; you’ll be asked to sign in again after that.</p> : null}
+        {!signedIn || settings.demo ? null : expires ? <p className="muted small">Google gives access an hour at a time. The app renews it by itself in the background, so you only sign in again if you sign out of Google or remove access.</p> : null}
 
         {report && (
           <div className="report">

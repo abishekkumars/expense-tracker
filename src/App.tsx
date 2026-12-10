@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { Icon } from './components/Icon';
 import { Dashboard } from './pages/Dashboard';
 import { Insights } from './pages/Insights';
@@ -15,6 +16,33 @@ const NAV: Array<{ route: Route; label: string; icon: string; desktopOnly?: bool
   { route: 'memory', label: 'Memory', icon: 'sparkle', desktopOnly: true },
   { route: 'settings', label: 'Settings', icon: 'gear' }
 ];
+
+const TABS = NAV.filter((n) => !n.desktopOnly);
+
+/** iOS-style glass bubble that slides (and briefly stretches) to the active tab. */
+function TabBubble({ index }: { index: number }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const prev = useRef(index);
+  useEffect(() => {
+    const el = ref.current;
+    const from = prev.current;
+    prev.current = index;
+    if (!el || from === index || index < 0 || typeof el.animate !== 'function') return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const stretch = 1 + Math.min(Math.abs(index - from), 3) * 0.12;
+    el.animate(
+      [
+        { scale: '1 1' },
+        { scale: `${stretch} 0.86`, offset: 0.35 },
+        { scale: '0.96 1.06', offset: 0.7 },
+        { scale: '1 1' }
+      ],
+      { duration: 520, easing: 'ease-out' }
+    );
+  }, [index]);
+  if (index < 0) return null;
+  return <span ref={ref} className="tab-bubble" style={{ ['--i' as string]: index, ['--n' as string]: TABS.length }} aria-hidden="true" />;
+}
 
 function Welcome({ go }: { go: (r: Route) => void }) {
   const { updateSettings } = useStore();
@@ -153,7 +181,8 @@ export function App() {
       </main>
 
       <nav className="tabbar glass">
-        {NAV.filter((n) => !n.desktopOnly).map((n) => (
+        <TabBubble index={TABS.findIndex((n) => n.route === (route === 'memory' ? 'review' : route))} />
+        {TABS.map((n) => (
           <button key={n.route} className={`tab ${route === n.route || (route === 'memory' && n.route === 'review') ? 'on' : ''}`} onClick={() => go(n.route)} type="button" aria-label={n.label}>
             <span className="tab-icon">
               <Icon name={n.icon} size={22} />

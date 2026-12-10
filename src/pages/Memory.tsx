@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Icon } from '../components/Icon';
+import { Select } from '../components/Select';
 import { categoryColor, categoryGlyph } from '../components/palette';
 import { Sheet } from '../components/Sheet';
 import { plural } from '../lib/format';
@@ -168,28 +169,14 @@ export function MemoryView() {
               ))}
             </div>
             <div className="grid2">
-              <label className="field">
+              <div className="field">
                 <span>Category</span>
-                <select value={draft.category} onChange={(e) => setDraft({ ...draft, category: e.target.value, subCategory: '' })}>
-                  <option value="">Choose…</option>
-                  {catOptions.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="field">
+                <Select label="Category" value={draft.category} options={catOptions.map((c) => ({ value: c, color: categoryColor(c) }))} onChange={(category) => setDraft({ ...draft, category, subCategory: '' })} />
+              </div>
+              <div className="field">
                 <span>Sub category</span>
-                <select value={draft.subCategory} onChange={(e) => setDraft({ ...draft, subCategory: e.target.value })} disabled={!subOptions.length}>
-                  <option value="">{subOptions.length ? 'Choose…' : '—'}</option>
-                  {subOptions.map((s) => (
-                    <option key={s} value={s}>
-                      {s}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                <Select label="Sub category" value={draft.subCategory} options={subOptions} onChange={(subCategory) => setDraft({ ...draft, subCategory })} disabled={!subOptions.length} placeholder={subOptions.length ? 'Choose…' : '—'} />
+              </div>
             </div>
             <label className="field">
               <span>Description used for new transactions</span>

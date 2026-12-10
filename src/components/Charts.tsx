@@ -43,13 +43,35 @@ export interface Series {
 }
 
 /** Grouped or single bars over labelled buckets (days, weeks, months). */
-export function BarChart({ labels, series, height = 220, highlight, stacked }: { labels: string[]; series: Series[]; height?: number; highlight?: number; stacked?: boolean }) {
+export function BarChart({
+  labels,
+  series,
+  height = 220,
+  highlight,
+  stacked,
+  colors,
+  horizontal,
+  onSelect
+}: {
+  labels: string[];
+  series: Series[];
+  height?: number;
+  highlight?: number;
+  stacked?: boolean;
+  /** One colour per bar (single-series charts). */
+  colors?: string[];
+  horizontal?: boolean;
+  onSelect?: (index: number) => void;
+}) {
   const theme = useTheme();
   const options: ChartOptions<'bar'> = {
     responsive: true,
     maintainAspectRatio: false,
     animation: { duration: 350 },
-    interaction: { mode: 'index', intersect: false },
+    indexAxis: horizontal ? 'y' : 'x',
+    interaction: { mode: 'index', intersect: false, axis: horizontal ? 'y' : 'x' },
+    onClick: onSelect ? (_e, items) => items[0] && onSelect(items[0].index) : undefined,
+    onHover: onSelect ? (e, items) => ((e.native?.target as HTMLElement | undefined)?.style && ((e.native!.target as HTMLElement).style.cursor = items.length ? 'pointer' : 'default')) : undefined,
     plugins: {
       legend: { display: false },
       tooltip: {
@@ -59,13 +81,28 @@ export function BarChart({ labels, series, height = 220, highlight, stacked }: {
       }
     },
     scales: {
-      x: { stacked, grid: { display: false }, ticks: { color: theme.text, font: { family: theme.font, size: 11 }, maxRotation: 0, autoSkip: true, autoSkipPadding: 8 }, border: { display: false } },
-      y: {
+      [horizontal ? 'y' : 'x']: {
+        stacked,
+        grid: { display: false },
+        ticks: {
+          color: theme.text,
+          font: { family: theme.font, size: 11 },
+          maxRotation: 0,
+          autoSkip: !horizontal,
+          autoSkipPadding: 8,
+          callback(this: { getLabelForValue: (v: number) => string }, v: string | number) {
+            const label = this.getLabelForValue(Number(v));
+            return horizontal && label.length > 16 ? label.slice(0, 15) + '…' : label;
+          }
+        },
+        border: { display: false }
+      },
+      [horizontal ? 'x' : 'y']: {
         stacked,
         beginAtZero: true,
         grid: { color: theme.grid },
         border: { display: false },
-        ticks: { color: theme.text, font: { family: theme.font, size: 11 }, maxTicksLimit: 5, callback: (v) => compactMoney(Number(v)) }
+        ticks: { color: theme.text, font: { family: theme.font, size: 11 }, maxTicksLimit: horizontal ? 4 : 5, callback: (v: string | number) => compactMoney(Number(v)) }
       }
     }
   };
@@ -79,7 +116,10 @@ export function BarChart({ labels, series, height = 220, highlight, stacked }: {
           datasets: series.map((s) => ({
             label: s.label,
             data: s.values,
-            backgroundColor: s.values.map((_, i) => (highlight === undefined || highlight === i ? s.color : alpha(s.color, 0.4))),
+            backgroundColor: s.values.map((_, i) => {
+              const c = colors?.[i] ?? s.color;
+              return highlight === undefined || highlight === i ? c : alpha(c, 0.35);
+            }),
             borderRadius: 6,
             borderSkipped: false,
             maxBarThickness: 28
@@ -90,7 +130,7 @@ export function BarChart({ labels, series, height = 220, highlight, stacked }: {
   );
 }
 
-export function DonutChart({ labels, values, colors, center, sub, height = 210 }: { labels: string[]; values: number[]; colors: string[]; center: string; sub: string; height?: number }) {
+export function DonutChart({ labels, values, colors, center, sub, height = 210, highlight, onSelect }: { labels: string[]; values: number[]; colors: string[]; center: string; sub: string; height?: number; highlight?: number; onSelect?: (index: number) => void }) {
   const theme = useTheme();
   return (
     <div className="donut" style={{ height }}>
@@ -99,13 +139,14 @@ export function DonutChart({ labels, values, colors, center, sub, height = 210 }
           responsive: true,
           maintainAspectRatio: false,
           cutout: '72%',
+          onClick: onSelect ? (_e, items) => items[0] && onSelect(items[0].index) : undefined,
           animation: { duration: 350 },
           plugins: {
             legend: { display: false },
             tooltip: { callbacks: { label: (ctx) => ` ${ctx.label}: ${money(Number(ctx.raw))}` }, bodyFont: { family: theme.font } }
           }
         }}
-        data={{ labels, datasets: [{ data: values, backgroundColor: colors, borderWidth: 0, hoverOffset: 6 }] }}
+        data={{ labels, datasets: [{ data: values, backgroundColor: colors.map((c, i) => (highlight === undefined || highlight === i ? c : alpha(c, 0.3))), borderWidth: 0, hoverOffset: 6 }] }}
       />
       <div className="donut-center">
         <strong>{center}</strong>

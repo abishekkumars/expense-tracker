@@ -9,6 +9,7 @@ import { totals } from '../lib/filters';
 import { compactMoney, money, monthLabel } from '../lib/format';
 import type { Tx } from '../lib/model';
 import { useStore, type Route } from '../store';
+import { showAllTransactionsNext } from './Transactions';
 
 export function byCategory(txs: Tx[], type = 'Expense') {
   const map = new Map<string, number>();
@@ -188,7 +189,10 @@ export function Dashboard({ go }: { go: (r: Route) => void }) {
               See all
             </button>
           </div>
-          <TxList txs={txs} limit={8} onOpen={editor.open} empty="No transactions yet. Add one, or check the sheet link in Settings." />
+          <TxList txs={txs} limit={8} onOpen={editor.open} onMore={() => {
+              showAllTransactionsNext();
+              go('transactions');
+            }} empty="No transactions yet. Add one, or check the sheet link in Settings." />
         </div>
       </section>
 

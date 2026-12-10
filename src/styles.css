@@ -2091,3 +2091,484 @@ textarea:focus {
 :root[data-theme='light'] .callout-dot {
   color: white;
 }
+
+/* ================================================================== */
+/* v3: iPhone fixes, modern dropdown, month view, custom insights      */
+/* ================================================================== */
+
+/* iPhone zooms into any field whose text is under 16px. */
+.searchbar input,
+.tag-input input,
+.sel-search input {
+  font-size: 16px;
+}
+
+/* Date + account: never squeeze side by side on phones. */
+@media (max-width: 560px) {
+  .grid2.stack-phone {
+    grid-template-columns: 1fr;
+  }
+}
+input[type='date'],
+input[type='datetime-local'] {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  text-align: left;
+}
+input::-webkit-date-and-time-value {
+  text-align: left;
+  margin: 0;
+}
+
+/* Popups follow the visible area, so the keyboard never covers them. */
+.overlay {
+  height: 100%;
+}
+.overlay.kb-open .sheet {
+  border-radius: 22px 22px 0 0;
+  padding-bottom: 0;
+  max-height: calc(100% - 12px);
+}
+.overlay.as-dialog {
+  align-items: center;
+  padding: 16px;
+}
+.sheet.dialog {
+  max-width: 440px;
+  border-radius: 24px;
+  max-height: calc(100% - 32px);
+  padding-bottom: 0;
+  animation: pop 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+.overlay.as-dialog.kb-open .sheet.dialog {
+  border-radius: 24px;
+}
+.sheet.dialog .sheet-grip {
+  display: none;
+}
+.sheet.dialog .sheet-head {
+  padding-top: 14px;
+}
+@keyframes pop {
+  from {
+    transform: scale(0.94);
+    opacity: 0;
+  }
+}
+
+/* ---------- modern dropdown ---------- */
+.select-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  padding: 0 10px 0 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line-strong);
+  background: rgba(var(--ink), 0.05);
+  color: var(--text);
+  font-size: 16px;
+  text-align: left;
+  transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
+}
+.select-btn:hover:not(:disabled) {
+  background: rgba(var(--ink), 0.08);
+}
+.select-btn:focus-visible,
+.select-btn.open {
+  outline: none;
+  border-color: var(--accent);
+  background: rgba(var(--accent-rgb), 0.08);
+  box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.18);
+}
+.select-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.select-value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.select-value.placeholder {
+  color: var(--faint);
+}
+.select-chevron {
+  flex: none;
+  color: var(--muted);
+  transition: transform 0.2s;
+}
+.select-btn.open .select-chevron {
+  transform: rotate(180deg);
+}
+.select-btn .dot,
+.sel-opt .dot {
+  flex: none;
+}
+
+.sel-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+}
+.sel-layer.phone {
+  background: var(--overlay);
+  display: flex;
+  align-items: flex-end;
+  animation: fade 0.18s ease;
+}
+.sel-pop {
+  position: fixed;
+  display: flex;
+  flex-direction: column;
+  border-radius: 16px;
+  background: var(--glass-strong);
+  backdrop-filter: blur(30px) saturate(180%);
+  -webkit-backdrop-filter: blur(30px) saturate(180%);
+  box-shadow: 0 20px 50px -12px rgba(0, 0, 0, 0.5), inset 0 1px 0 var(--glass-hi);
+  overflow: hidden;
+  animation: drop 0.16s ease-out;
+}
+@keyframes drop {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+}
+.sel-sheet {
+  width: 100%;
+  max-height: min(70%, 560px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 26px 26px 0 0;
+  background: var(--glass-strong);
+  backdrop-filter: blur(30px) saturate(180%);
+  -webkit-backdrop-filter: blur(30px) saturate(180%);
+  padding-bottom: var(--safe-bottom);
+  animation: slide 0.26s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+.sel-layer.kb-open .sel-sheet {
+  padding-bottom: 0;
+  max-height: calc(100% - 12px);
+}
+.sel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px 2px 18px;
+  font-size: 17px;
+}
+.sel-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px;
+  padding: 0 12px;
+  border-radius: 12px;
+  background: rgba(var(--ink), 0.06);
+  color: var(--muted);
+}
+.sel-search input {
+  border: 0;
+  background: none;
+  height: 40px;
+  padding: 0;
+}
+.sel-search input:focus {
+  background: none;
+}
+.sel-list {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px;
+  outline: none;
+  -webkit-overflow-scrolling: touch;
+}
+.sel-sheet .sel-list {
+  padding: 4px 10px 12px;
+}
+.sel-opt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--text);
+  font-size: 15px;
+  text-align: left;
+}
+.sel-sheet .sel-opt {
+  min-height: 50px;
+  font-size: 16px;
+  border-radius: 12px;
+}
+.sel-opt.active {
+  background: rgba(var(--ink), 0.07);
+}
+.sel-opt.on {
+  background: rgba(var(--accent-rgb), 0.14);
+  font-weight: 650;
+}
+.sel-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.sel-text > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sel-hint {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 500;
+}
+.sel-icon {
+  display: grid;
+  color: var(--accent);
+}
+.sel-check {
+  color: var(--accent);
+  flex: none;
+}
+.sel-empty {
+  padding: 14px;
+  text-align: center;
+  color: var(--muted);
+  margin: 0;
+}
+
+/* ---------- transactions: month view ---------- */
+.month-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.month-nav {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px;
+  border-radius: 16px;
+  transition: opacity 0.2s;
+}
+.month-nav.dim {
+  opacity: 0.55;
+}
+.month-label {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font-weight: 700;
+  font-size: 15px;
+  height: 36px;
+  white-space: nowrap;
+}
+.month-label svg {
+  color: var(--accent);
+}
+.all-chip {
+  height: 46px;
+  padding: 0 18px;
+  border-radius: 16px;
+  font-size: 14px;
+}
+.more-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 8px;
+  height: 44px;
+  border: 0;
+  border-radius: 12px;
+  background: rgba(var(--accent-rgb), 0.1);
+  color: var(--accent);
+  font-weight: 650;
+  font-size: 14px;
+}
+.more-btn:hover {
+  background: rgba(var(--accent-rgb), 0.16);
+}
+
+/* ---------- filter panel (shared) ---------- */
+.filter-panel-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.sheet .filter-panel-body {
+  margin-top: 14px;
+}
+.fp-note p {
+  margin: 0;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.sheet .fp-group h3,
+.filter-panel-body .fp-group h3 {
+  margin: 0 0 8px;
+}
+
+/* ---------- insights ---------- */
+.card-head.wrap {
+  flex-wrap: wrap;
+}
+.chart-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.group-select {
+  width: 180px;
+}
+.group-select .select-btn {
+  height: 40px;
+  font-size: 14px;
+}
+.seg.icons .seg-btn {
+  padding: 0 10px;
+  display: grid;
+  place-items: center;
+}
+@media (max-width: 560px) {
+  .chart-controls {
+    width: 100%;
+  }
+  .group-select {
+    flex: 1;
+  }
+}
+.bars li.dim,
+.bars button.dim {
+  opacity: 0.45;
+}
+.bars button[aria-pressed='true'] {
+  background: rgba(var(--accent-rgb), 0.1);
+}
+.chart-tip {
+  margin: 10px 0 0;
+  text-align: center;
+}
+.list-sum {
+  margin: -6px 0 8px;
+}
+.custom-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.custom-bar-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.custom-title {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.custom-title .eyebrow {
+  margin: 0;
+}
+.custom-title strong {
+  font-size: 18px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.page-head .seg.compact .seg-btn {
+  padding: 0 11px;
+}
+
+/* ---------- iOS-style glass bubble on the tab bar ---------- */
+.tabbar {
+  --pad: 8px;
+}
+.tab {
+  position: relative;
+  z-index: 1;
+}
+.tab.on {
+  background: none;
+}
+.tab .tab-icon svg {
+  transition: transform 0.35s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.tab.on .tab-icon svg {
+  transform: scale(1.1);
+}
+.tab-bubble {
+  position: absolute;
+  z-index: 0;
+  top: 6px;
+  left: var(--pad);
+  width: calc((100% - 2 * var(--pad)) / var(--n));
+  height: calc(var(--tabbar-h) - 6px);
+  border-radius: 18px;
+  transform: translateX(calc(var(--i) * 100%));
+  transition: transform 0.55s cubic-bezier(0.34, 1.45, 0.5, 1);
+  background:
+    radial-gradient(120% 80% at 50% 0%, rgba(255, 255, 255, 0.32), transparent 60%),
+    linear-gradient(180deg, rgba(var(--accent-rgb), 0.28), rgba(var(--accent-rgb), 0.1));
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.55),
+    inset 0 -6px 12px -6px rgba(var(--accent-rgb), 0.5),
+    0 8px 20px -8px rgba(var(--accent-rgb), 0.65);
+  backdrop-filter: blur(4px) saturate(200%) brightness(1.15);
+  -webkit-backdrop-filter: blur(4px) saturate(200%) brightness(1.15);
+  pointer-events: none;
+}
+.tab-bubble::after {
+  content: '';
+  position: absolute;
+  left: 18%;
+  right: 18%;
+  top: 3px;
+  height: 34%;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0));
+  filter: blur(0.5px);
+}
+:root[data-theme='light'] .tab-bubble {
+  border-color: rgba(255, 255, 255, 0.9);
+  background:
+    radial-gradient(120% 80% at 50% 0%, rgba(255, 255, 255, 0.95), transparent 65%),
+    linear-gradient(180deg, rgba(var(--accent-rgb), 0.2), rgba(var(--accent-rgb), 0.08));
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 1),
+    inset 0 -6px 12px -6px rgba(var(--accent-rgb), 0.35),
+    0 8px 18px -8px rgba(var(--accent-rgb), 0.45);
+}
+@media (prefers-reduced-motion: reduce) {
+  .tab-bubble {
+    transition: none;
+  }
+}
