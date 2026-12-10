@@ -17,7 +17,7 @@ export function byCategory(txs: Tx[], type = 'Expense') {
 }
 
 export function Dashboard({ go }: { go: (r: Route) => void }) {
-  const { snapshot } = useStore();
+  const { snapshot, settings } = useStore();
   const editor = useEditor();
   const now = nowWall();
   const [ym, setYm] = useState({ year: now.y, month: now.m });
@@ -64,6 +64,7 @@ export function Dashboard({ go }: { go: (r: Route) => void }) {
   }, [monthTxs, ym]);
 
   const cats = byCategory(monthTxs);
+  const biggest = useMemo(() => monthTxs.filter((x) => x.type === 'Expense').sort((a, b) => b.amount - a.amount).slice(0, 4), [monthTxs]);
   const topCats = cats.slice(0, 6);
   const pending = snapshot?.review.filter((r) => r.status === 'PENDING').length ?? 0;
 
@@ -135,7 +136,7 @@ export function Dashboard({ go }: { go: (r: Route) => void }) {
             <h2>Daily spending</h2>
             <span className="muted">{monthLabel(ym.year, ym.month, true)}</span>
           </div>
-          <BarChart labels={daily.map((_, i) => String(i + 1))} series={[{ label: 'Spent', color: '#7c6cff', values: daily }]} highlight={isCurrent ? now.d - 1 : undefined} />
+          <BarChart labels={daily.map((_, i) => String(i + 1))} series={[{ label: 'Spent', color: settings.accent, values: daily }]} highlight={isCurrent ? now.d - 1 : undefined} />
         </div>
         <div className="card glass">
           <div className="card-head">
@@ -163,13 +164,22 @@ export function Dashboard({ go }: { go: (r: Route) => void }) {
         </div>
       </section>
 
-      <section className="grid-2">
-        <div className="card glass">
-          <div className="card-head">
-            <h2>Weekly</h2>
-            <span className="muted">last 8 weeks</span>
+      <section className="grid-2 top">
+        <div className="stack">
+          <div className="card glass">
+            <div className="card-head">
+              <h2>Weekly</h2>
+              <span className="muted">last 8 weeks</span>
+            </div>
+            <BarChart labels={weeks.map((w) => w.label)} series={[{ label: 'Spent', color: '#22b8cf', values: weeks.map((w) => w.value) }]} highlight={7} height={200} />
           </div>
-          <BarChart labels={weeks.map((w) => w.label)} series={[{ label: 'Spent', color: '#22b8cf', values: weeks.map((w) => w.value) }]} highlight={7} height={200} />
+          <div className="card glass">
+            <div className="card-head">
+              <h2>Biggest this month</h2>
+              <span className="muted">{monthLabel(ym.year, ym.month, true)}</span>
+            </div>
+            <TxList txs={biggest} onOpen={editor.open} empty="No spending this month yet." />
+          </div>
         </div>
         <div className="card glass">
           <div className="card-head">

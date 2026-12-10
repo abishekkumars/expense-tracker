@@ -392,7 +392,7 @@ export class SheetRepo {
   }
 
   /** Save (optionally edited) to its month tab; status SAVED; learns the merchant rule. */
-  async reviewSave(item: ReviewItem, input: TxInput, edited: boolean, snapshot: Snapshot): Promise<string> {
+  async reviewSave(item: ReviewItem, input: TxInput, edited: boolean, snapshot: Snapshot, baseTx?: ReviewTx): Promise<string> {
     const { fresh, index } = await this.claim(item, 'review');
     let saved;
     try {
@@ -402,7 +402,8 @@ export class SheetRepo {
       throw error;
     }
 
-    const tx = mergeReviewTx(fresh.tx ?? {}, input);
+    // baseTx: the AI's re-categorised transaction (keeps its category ids).
+    const tx = mergeReviewTx(baseTx ?? fresh.tx ?? {}, input);
     await this.writeReviewCells(fresh, index, {
       Status: REVIEW_STATUS.SAVED,
       'Resolved At': nowString(),
@@ -533,6 +534,25 @@ export class SheetRepo {
       // Same as the Apps Script: learning must never break a save that already succeeded.
       return null;
     }
+  }
+
+  /** Edits a merchant rule ("memory") in place. */
+  async updateRule(rule: Rule, patch: Partial<Pick<Rule, 'type' | 'category' | 'subCategory' | 'description' | 'status'>>): Promise<void> {
+    const current = await this.api.get(this.spreadsheetId, rowRange(TAB.rules, rule.row, RULES_HEADERS.length));
+    if (cellText(current[0]?.[0]) !== rule.key) throw new ConflictError('The Rules sheet changed. Reloaded.');
+    const next = { ...rule, ...patch };
+    await this.api.update(this.spreadsheetId, rowRange(TAB.rules, rule.row, RULES_HEADERS.length), [
+      [next.key, asSheetText(next.merchant), next.smsType, next.type, next.category, next.subCategory, asSheetText(next.description), next.uses, next.status, patch.status && Object.keys(patch).length === 1 ? next.source : 'app-edit', next.lastUsed]
+    ]);
+  }
+
+  async deleteRule(rule: Rule): Promise<void> {
+    const meta = await this.api.getMeta(this.spreadsheetId);
+    const sheetId = meta.tabs.find((t) => t.title === TAB.rules)?.sheetId;
+    if (sheetId === undefined) return;
+    const current = await this.api.get(this.spreadsheetId, rowRange(TAB.rules, rule.row, 1));
+    if (cellText(current[0]?.[0]) !== rule.key) throw new ConflictError('The Rules sheet changed. Reloaded.');
+    await this.deleteRows(sheetId, [rule.row]);
   }
 
   /* ---------------------------------------------------------------- */

@@ -20,9 +20,11 @@ function useTheme() {
     const on = () => setTimeout(() => setTheme(read()), 50);
     mq.addEventListener('change', on);
     window.addEventListener('resize', on);
+    window.addEventListener('et-theme', on);
     return () => {
       mq.removeEventListener('change', on);
       window.removeEventListener('resize', on);
+      window.removeEventListener('et-theme', on);
     };
   }, []);
   return theme;

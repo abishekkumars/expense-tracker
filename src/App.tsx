@@ -1,16 +1,18 @@
 import { Icon } from './components/Icon';
 import { Dashboard } from './pages/Dashboard';
 import { Insights } from './pages/Insights';
+import { Memory } from './pages/Memory';
 import { Review } from './pages/Review';
 import { Settings } from './pages/Settings';
 import { Transactions } from './pages/Transactions';
 import { useRoute, useStore, type Route } from './store';
 
-const NAV: Array<{ route: Route; label: string; icon: string }> = [
+const NAV: Array<{ route: Route; label: string; icon: string; desktopOnly?: boolean }> = [
   { route: 'home', label: 'Home', icon: 'home' },
   { route: 'transactions', label: 'Transactions', icon: 'list' },
   { route: 'insights', label: 'Insights', icon: 'chart' },
   { route: 'review', label: 'Review', icon: 'inbox' },
+  { route: 'memory', label: 'Memory', icon: 'sparkle', desktopOnly: true },
   { route: 'settings', label: 'Settings', icon: 'gear' }
 ];
 
@@ -50,6 +52,7 @@ export function App() {
   else if (route === 'transactions') page = <Transactions />;
   else if (route === 'insights') page = <Insights />;
   else if (route === 'review') page = <Review />;
+  else if (route === 'memory') page = <Memory />;
   else if (route === 'settings') page = <Settings />;
   else page = <Dashboard go={go} />;
 
@@ -150,8 +153,8 @@ export function App() {
       </main>
 
       <nav className="tabbar glass">
-        {NAV.map((n) => (
-          <button key={n.route} className={`tab ${route === n.route ? 'on' : ''}`} onClick={() => go(n.route)} type="button" aria-label={n.label}>
+        {NAV.filter((n) => !n.desktopOnly).map((n) => (
+          <button key={n.route} className={`tab ${route === n.route || (route === 'memory' && n.route === 'review') ? 'on' : ''}`} onClick={() => go(n.route)} type="button" aria-label={n.label}>
             <span className="tab-icon">
               <Icon name={n.icon} size={22} />
               {n.route === 'review' && pending > 0 && <span className="count">{pending}</span>}

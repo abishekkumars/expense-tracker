@@ -152,7 +152,16 @@ export function parseQuery(q: string): ParsedQuery {
     const negate = token.startsWith('-') && token.length > 1;
     const word = unquote(negate ? token.slice(1) : token);
     if (!word) continue;
-    preds.push(negate ? (tx) => !haystack(tx).includes(word) : (tx) => haystack(tx).includes(word));
+    // A bare number ("230", "1,200", "₹99.50") is an amount: exact match, or text that contains it.
+    const numeric = word.replace(/[₹,]/g, '');
+    let pred: Pred;
+    if (/^\d+(\.\d+)?$/.test(numeric)) {
+      const n = Number(numeric);
+      pred = (tx) => Math.abs(tx.amount - n) < 0.005 || haystack(tx).includes(word);
+    } else {
+      pred = (tx) => haystack(tx).includes(word);
+    }
+    preds.push(negate ? (tx) => !pred(tx) : pred);
   }
 
   return { preds, unknown };

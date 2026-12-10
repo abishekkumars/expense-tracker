@@ -137,6 +137,27 @@ describe('SheetRepo', () => {
     expect(dump.Rules[1][8]).toBe('ACTIVE');
   });
 
+  it('saves with the AI transaction as the base, keeping its category ids', async () => {
+    const snap = await repo.load();
+    const item = snap.review[0];
+    const aiTx = { ...item.tx, category: 'Medical & Healthcare', sub_category: 'Diagnosis & Treatment', category_id: '42', sub_category_id: '43', description: 'Blood test' };
+    await repo.reviewSave(item, reviewTxToInput(aiTx), true, snap, aiTx);
+    const data = JSON.parse(String(api.dump(ID).Review[1][14]));
+    expect(data.tx.category_id).toBe('42');
+    expect(data.tx.sub_category_id).toBe('43');
+  });
+
+  it('edits and forgets merchant memory', async () => {
+    await api.update(ID, "'Rules'!A2", [['Expense|CITY FUELS', 'CITY FUELS', 'Expense', 'Expense', 'Transportation', 'Fuel', 'Petrol', 3, 'AMBIGUOUS', 'review-save', '2026-12-01 10:00:00']]);
+    let snap = await repo.load();
+    await repo.updateRule(snap.rules[0], { status: 'ACTIVE', subCategory: 'Parking' });
+    snap = await repo.load();
+    expect(snap.rules[0]).toMatchObject({ status: 'ACTIVE', subCategory: 'Parking', uses: 3 });
+    await repo.deleteRule(snap.rules[0]);
+    snap = await repo.load();
+    expect(snap.rules).toHaveLength(0);
+  });
+
   it('will not save a review item that Telegram already resolved', async () => {
     const snap = await repo.load();
     await api.update(ID, "'Review'!B2", [['IGNORED']]);
@@ -193,5 +214,9 @@ describe('filters', () => {
     expect(run('type:income')).toEqual(['']);
     expect(run('-petrol type:expense')).toEqual(['Restaurant']);
     expect(run('"food & drink"')).toEqual(['Restaurant']);
+    expect(run('130')).toEqual(['Restaurant']);
+    expect(run('200')).toEqual(['Bike petrol']);
+    expect(run('-130 type:expense')).toEqual(['Bike petrol']);
+    expect(run('65,000')).toEqual(['']);
   });
 });

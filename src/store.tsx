@@ -5,7 +5,7 @@ import { setTimeZone } from './lib/dates';
 import { createDemoSheets, DEMO_SHEET_ID } from './lib/demo';
 import { setCurrency } from './lib/format';
 import { SheetRepo, type Snapshot } from './lib/repo';
-import { effectiveClientId, loadSettings, saveSettings, sheetIdOf, type Settings } from './lib/settings';
+import { ACCENTS, effectiveClientId, loadSettings, saveSettings, sheetIdOf, type Settings } from './lib/settings';
 import { AuthError, ConflictError, GoogleSheets, MemorySheets, type SheetsApi } from './lib/sheets';
 
 export interface Toast {
@@ -29,7 +29,7 @@ interface Store {
   spreadsheetId: string | null;
   reload: () => Promise<void>;
   /** Runs a write; shows a toast; reloads afterwards (also after a conflict). */
-  run: (label: string, fn: (repo: SheetRepo, snap: Snapshot) => Promise<unknown>, opts?: { success?: string; undo?: (result: any) => () => Promise<void> }) => Promise<boolean>;
+  run: (label: string, fn: (repo: SheetRepo, snap: Snapshot) => Promise<any>, opts?: { success?: string | ((result: any) => string); undo?: (result: any) => () => Promise<void>; after?: (result: any) => void }) => Promise<boolean>;
   toasts: Toast[];
   toast: (text: string, tone?: Toast['tone'], undo?: Toast['undo']) => void;
   dismiss: (id: number) => void;
@@ -60,6 +60,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   setTimeZone(settings.timeZone);
   setCurrency(settings.currency);
+  useTheme(settings.theme, settings.accent);
 
   const toast = useCallback((text: string, tone: Toast['tone'] = 'ok', undo?: Toast['undo']) => {
     const id = toastId.current++;
@@ -175,7 +176,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         // Always act on the freshest data.
         const fresh = await repo.load();
         const result = await fn(repo, fresh);
-        toast(opts.success ?? 'Saved', 'ok', opts.undo ? async () => {
+        const message = typeof opts.success === 'function' ? opts.success(result) : opts.success;
+        opts.after?.(result);
+        toast(message ?? 'Saved', 'ok', opts.undo ? async () => {
           setBusy('Undoing');
           try {
             await opts.undo!(result)();
@@ -258,11 +261,11 @@ export function useStore(): Store {
 /* Tiny hash router: #/, #/transactions, #/insights, #/review, #/settings */
 /* ------------------------------------------------------------------ */
 
-export type Route = 'home' | 'transactions' | 'insights' | 'review' | 'settings';
+export type Route = 'home' | 'transactions' | 'insights' | 'review' | 'memory' | 'settings';
 
 function routeFromHash(): Route {
   const h = location.hash.replace(/^#\/?/, '').split('?')[0];
-  return (['transactions', 'insights', 'review', 'settings'] as Route[]).includes(h as Route) ? (h as Route) : 'home';
+  return (['transactions', 'insights', 'review', 'memory', 'settings'] as Route[]).includes(h as Route) ? (h as Route) : 'home';
 }
 
 export function useRoute(): [Route, (r: Route) => void] {
@@ -280,4 +283,39 @@ export function useRoute(): [Route, (r: Route) => void] {
     window.scrollTo({ top: 0 });
   }, []);
   return [route, go];
+}
+
+/* ------------------------------------------------------------------ */
+/* Theme: dark / light / system + accent colour                        */
+/* ------------------------------------------------------------------ */
+
+function hexToRgb(hex: string): [number, number, number] {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  const n = m ? parseInt(m[1], 16) : 0x7c6cff;
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+function useTheme(theme: Settings['theme'], accent: string) {
+  const [systemDark, setSystemDark] = useState(() => typeof window === 'undefined' || window.matchMedia('(prefers-color-scheme: dark)').matches);
+  useEffect(() => {
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const on = () => setSystemDark(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+
+  const resolved = theme === 'system' ? (systemDark ? 'dark' : 'light') : theme;
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.dataset.theme = resolved;
+    const pick = ACCENTS.find((a) => a.color.toLowerCase() === accent.toLowerCase());
+    const [r, g, b] = hexToRgb(accent);
+    root.style.setProperty('--accent', accent);
+    root.style.setProperty('--accent-rgb', `${r}, ${g}, ${b}`);
+    root.style.setProperty('--accent-2', pick?.second ?? accent);
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', resolved === 'dark' ? '#0b1020' : '#f3f5fb');
+    // Charts read colours from CSS; tell them to redraw.
+    window.dispatchEvent(new Event('et-theme'));
+  }, [resolved, accent]);
 }

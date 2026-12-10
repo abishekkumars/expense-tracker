@@ -9,7 +9,24 @@ export interface Settings {
   supabaseKey: string;
   ezEmail: string;
   demo: boolean;
+  /** Apps Script web app (AI + Telegram cards) */
+  bridgeUrl: string;
+  bridgeSecret: string;
+  theme: Theme;
+  accent: string;
 }
+
+export type Theme = 'system' | 'dark' | 'light';
+
+export const ACCENTS: Array<{ name: string; color: string; second: string }> = [
+  { name: 'Violet', color: '#7c6cff', second: '#22b8cf' },
+  { name: 'Blue', color: '#3b82f6', second: '#06b6d4' },
+  { name: 'Teal', color: '#14b8a6', second: '#3b82f6' },
+  { name: 'Green', color: '#22c55e', second: '#14b8a6' },
+  { name: 'Orange', color: '#f97316', second: '#eab308' },
+  { name: 'Pink', color: '#ec4899', second: '#8b5cf6' },
+  { name: 'Red', color: '#ef4444', second: '#f97316' }
+];
 
 const KEY = 'et.settings.v1';
 
@@ -24,7 +41,11 @@ export function defaultSettings(): Settings {
     supabaseUrl: '',
     supabaseKey: '',
     ezEmail: '',
-    demo: false
+    demo: false,
+    bridgeUrl: '',
+    bridgeSecret: '',
+    theme: 'dark',
+    accent: '#7c6cff'
   };
 }
 

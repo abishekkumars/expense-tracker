@@ -5,7 +5,8 @@ import { clearCache } from '../lib/cache';
 import { plural } from '../lib/format';
 import { createTemplateSpreadsheet } from '../lib/repo';
 import { ACCOUNT_HEADERS, CATEGORY_HEADERS, TAB } from '../lib/schema';
-import { effectiveClientId, ENV_CLIENT_ID, sheetUrlFor } from '../lib/settings';
+import { ACCENTS, effectiveClientId, ENV_CLIENT_ID, sheetUrlFor, type Theme } from '../lib/settings';
+import { bridgeReady, pingBridge } from '../lib/bridge';
 import { spreadsheetIdFromUrl } from '../lib/sheets';
 import { fetchEzbookkeepingLists } from '../lib/supabase';
 import { useStore } from '../store';
@@ -18,6 +19,21 @@ export function Settings() {
   const [newTitle, setNewTitle] = useState('Expense Tracker');
   const [adv, setAdv] = useState(false);
   const [supa, setSupa] = useState({ url: settings.supabaseUrl, key: settings.supabaseKey, email: settings.ezEmail });
+  const [bridge, setBridge] = useState({ url: settings.bridgeUrl, secret: settings.bridgeSecret });
+  const [bridgeStatus, setBridgeStatus] = useState<{ ok: boolean; text: string } | null>(null);
+  const [testing, setTesting] = useState(false);
+
+  const testBridge = async () => {
+    updateSettings({ bridgeUrl: bridge.url.trim(), bridgeSecret: bridge.secret.trim() });
+    setTesting(true);
+    try {
+      setBridgeStatus({ ok: true, text: await pingBridge(bridge) });
+    } catch (e) {
+      setBridgeStatus({ ok: false, text: e instanceof Error ? e.message : String(e) });
+    } finally {
+      setTesting(false);
+    }
+  };
 
   useEffect(() => setLink(settings.sheetUrl), [settings.sheetUrl]);
 
@@ -230,6 +246,83 @@ export function Settings() {
             </button>
           )}
         </div>
+      </section>
+
+      <section className="card glass">
+        <div className="card-head">
+          <h2>
+            <Icon name="sparkle" size={18} /> Appearance
+          </h2>
+        </div>
+        <div className="field">
+          <span>Theme</span>
+          <div className="seg" role="radiogroup" aria-label="Theme">
+            {(['system', 'light', 'dark'] as Theme[]).map((t) => (
+              <button key={t} type="button" role="radio" aria-checked={settings.theme === t} className={`seg-btn ${settings.theme === t ? 'on' : ''}`} onClick={() => updateSettings({ theme: t })}>
+                {t === 'system' ? 'System' : t === 'light' ? 'Light' : 'Dark'}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="field">
+          <span>Accent colour</span>
+          <div className="swatches" role="radiogroup" aria-label="Accent colour">
+            {ACCENTS.map((a) => (
+              <button
+                key={a.color}
+                type="button"
+                role="radio"
+                aria-checked={settings.accent.toLowerCase() === a.color.toLowerCase()}
+                aria-label={a.name}
+                title={a.name}
+                className={`swatch ${settings.accent.toLowerCase() === a.color.toLowerCase() ? 'on' : ''}`}
+                style={{ background: `linear-gradient(135deg, ${a.color}, ${a.second})` }}
+                onClick={() => updateSettings({ accent: a.color })}
+              >
+                {settings.accent.toLowerCase() === a.color.toLowerCase() && <Icon name="check" size={16} />}
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="card glass">
+        <div className="card-head">
+          <h2>
+            <Icon name="sparkle" size={18} /> AI bridge (Apps Script)
+          </h2>
+          <span className={`badge ${bridgeReady({ url: settings.bridgeUrl, secret: settings.bridgeSecret }) ? 'saved' : ''}`}>{bridgeReady({ url: settings.bridgeUrl, secret: settings.bridgeSecret }) ? 'Set' : 'Off'}</span>
+        </div>
+        <p className="muted">
+          Lets Review send your comments to the same Gemini / Groq AI your bot uses, and marks Telegram cards as saved when you resolve items here. Add <code>apps-script/AppBridge.gs</code> from the repo to your Apps Script project (steps are at the top of that file), then paste the web app URL and the secret. Both stay on this device.
+        </p>
+        <label className="field">
+          <span>Web app URL</span>
+          <input value={bridge.url} onChange={(e) => setBridge({ ...bridge, url: e.target.value })} placeholder="https://script.google.com/macros/s/…/exec" spellCheck={false} autoComplete="off" />
+        </label>
+        <label className="field">
+          <span>Bridge secret (APP_BRIDGE_SECRET)</span>
+          <input value={bridge.secret} onChange={(e) => setBridge({ ...bridge, secret: e.target.value })} type="password" spellCheck={false} autoComplete="off" />
+        </label>
+        <div className="btn-row">
+          <button className="btn primary" onClick={testBridge} disabled={!bridge.url || !bridge.secret || testing} type="button">
+            {testing ? 'Testing…' : 'Save & test'}
+          </button>
+          {(settings.bridgeUrl || settings.bridgeSecret) && (
+            <button
+              className="btn ghost"
+              onClick={() => {
+                updateSettings({ bridgeUrl: '', bridgeSecret: '' });
+                setBridge({ url: '', secret: '' });
+                setBridgeStatus(null);
+              }}
+              type="button"
+            >
+              Remove
+            </button>
+          )}
+        </div>
+        {bridgeStatus && <p className={`hint ${bridgeStatus.ok ? 'ok' : 'warn'}`}>{bridgeStatus.text}</p>}
       </section>
 
       <section className="card glass">

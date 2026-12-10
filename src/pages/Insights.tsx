@@ -6,7 +6,7 @@ import { compactMoney, money, monthLabel } from '../lib/format';
 import { useStore } from '../store';
 import { byCategory } from './Dashboard';
 
-type Range = 3 | 6 | 12;
+type Range = 1 | 3 | 6 | 12;
 
 export function Insights() {
   const { snapshot } = useStore();
@@ -17,6 +17,19 @@ export function Insights() {
 
   const buckets = useMemo(() => {
     const out: Array<{ key: string; label: string; expense: number; income: number }> = [];
+    if (months === 1) {
+      // One month: daily buckets for the current month.
+      const prefix = `${now.y}-${String(now.m).padStart(2, '0')}`;
+      for (let d = 1; d <= now.d; d++) out.push({ key: `${prefix}-${String(d).padStart(2, '0')}`, label: String(d), expense: 0, income: 0 });
+      const byDay = new Map(out.map((b, i) => [b.key, i]));
+      for (const t of txs) {
+        const i = byDay.get(t.time.slice(0, 10));
+        if (i === undefined) continue;
+        if (t.type === 'Expense') out[i].expense += t.amount;
+        if (t.type === 'Income') out[i].income += t.amount;
+      }
+      return out;
+    }
     for (let i = months - 1; i >= 0; i--) {
       const { year, month } = addMonths(now.y, now.m, -i);
       const key = `${year}-${String(month).padStart(2, '0')}`;
@@ -30,13 +43,13 @@ export function Insights() {
       if (t.type === 'Income') out[i].income += t.amount;
     }
     return out;
-  }, [txs, months, now.y, now.m]);
+  }, [txs, months, now.y, now.m, now.d]);
 
-  const from = buckets[0]?.key ?? '';
+  const from = (buckets[0]?.key ?? '').slice(0, 7);
   const inRange = useMemo(() => txs.filter((t) => t.time.slice(0, 7) >= from), [txs, from]);
   const cats = byCategory(inRange);
   const totalExpense = cats.reduce((s, c) => s + c[1], 0);
-  const avg = totalExpense / months;
+  const avg = totalExpense / (months === 1 ? Math.max(now.d, 1) : months);
 
   const subs = useMemo(() => {
     if (!focus) return [];
@@ -84,7 +97,7 @@ export function Insights() {
           <h1>Trends</h1>
         </div>
         <div className="seg compact" role="radiogroup" aria-label="Range">
-          {([3, 6, 12] as Range[]).map((m) => (
+          {([1, 3, 6, 12] as Range[]).map((m) => (
             <button key={m} type="button" role="radio" aria-checked={months === m} className={`seg-btn ${months === m ? 'on' : ''}`} onClick={() => setMonths(m)}>
               {m}M
             </button>
@@ -94,11 +107,11 @@ export function Insights() {
 
       <section className="stats three">
         <div className="stat glass">
-          <span className="stat-label">Spent in {months} months</span>
+          <span className="stat-label">{months === 1 ? 'Spent this month' : `Spent in ${months} months`}</span>
           <strong className="stat-value">{money(totalExpense)}</strong>
         </div>
         <div className="stat glass">
-          <span className="stat-label">Monthly average</span>
+          <span className="stat-label">{months === 1 ? 'Daily average' : 'Monthly average'}</span>
           <strong className="stat-value">{money(Math.round(avg))}</strong>
         </div>
         <div className="stat glass">
