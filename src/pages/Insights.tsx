@@ -1,0 +1,201 @@
+import { useMemo, useState } from 'react';
+import { BarChart, DonutChart } from '../components/Charts';
+import { categoryColor } from '../components/palette';
+import { addMonths, nowWall } from '../lib/dates';
+import { compactMoney, money, monthLabel } from '../lib/format';
+import { useStore } from '../store';
+import { byCategory } from './Dashboard';
+
+type Range = 3 | 6 | 12;
+
+export function Insights() {
+  const { snapshot } = useStore();
+  const txs = snapshot?.txs ?? [];
+  const now = nowWall();
+  const [months, setMonths] = useState<Range>(6);
+  const [focus, setFocus] = useState<string | null>(null);
+
+  const buckets = useMemo(() => {
+    const out: Array<{ key: string; label: string; expense: number; income: number }> = [];
+    for (let i = months - 1; i >= 0; i--) {
+      const { year, month } = addMonths(now.y, now.m, -i);
+      const key = `${year}-${String(month).padStart(2, '0')}`;
+      out.push({ key, label: monthLabel(year, month, true), expense: 0, income: 0 });
+    }
+    const index = new Map(out.map((b, i) => [b.key, i]));
+    for (const t of txs) {
+      const i = index.get(t.time.slice(0, 7));
+      if (i === undefined) continue;
+      if (t.type === 'Expense') out[i].expense += t.amount;
+      if (t.type === 'Income') out[i].income += t.amount;
+    }
+    return out;
+  }, [txs, months, now.y, now.m]);
+
+  const from = buckets[0]?.key ?? '';
+  const inRange = useMemo(() => txs.filter((t) => t.time.slice(0, 7) >= from), [txs, from]);
+  const cats = byCategory(inRange);
+  const totalExpense = cats.reduce((s, c) => s + c[1], 0);
+  const avg = totalExpense / months;
+
+  const subs = useMemo(() => {
+    if (!focus) return [];
+    const map = new Map<string, number>();
+    inRange.filter((t) => t.type === 'Expense' && (t.category || 'Uncategorized') === focus).forEach((t) => map.set(t.subCategory || '—', (map.get(t.subCategory || '—') ?? 0) + t.amount));
+    return [...map.entries()].sort((a, b) => b[1] - a[1]);
+  }, [inRange, focus]);
+
+  const accounts = useMemo(() => {
+    const map = new Map<string, number>();
+    inRange.filter((t) => t.type === 'Expense').forEach((t) => map.set(t.account || '—', (map.get(t.account || '—') ?? 0) + t.amount));
+    return [...map.entries()].sort((a, b) => b[1] - a[1]);
+  }, [inRange]);
+
+  const weekdays = useMemo(() => {
+    const totals = Array(7).fill(0);
+    inRange.filter((t) => t.type === 'Expense').forEach((t) => {
+      const d = new Date(Date.UTC(+t.time.slice(0, 4), +t.time.slice(5, 7) - 1, +t.time.slice(8, 10))).getUTCDay();
+      totals[(d + 6) % 7] += t.amount;
+    });
+    return totals;
+  }, [inRange]);
+
+  const merchants = useMemo(() => {
+    const map = new Map<string, { n: number; sum: number }>();
+    inRange
+      .filter((t) => t.type === 'Expense' && t.description)
+      .forEach((t) => {
+        const key = t.description.trim();
+        const m = map.get(key) ?? { n: 0, sum: 0 };
+        m.n++;
+        m.sum += t.amount;
+        map.set(key, m);
+      });
+    return [...map.entries()].sort((a, b) => b[1].sum - a[1].sum).slice(0, 8);
+  }, [inRange]);
+
+  const maxCat = cats[0]?.[1] ?? 1;
+
+  return (
+    <div className="page">
+      <header className="page-head">
+        <div>
+          <p className="eyebrow">Insights</p>
+          <h1>Trends</h1>
+        </div>
+        <div className="seg compact" role="radiogroup" aria-label="Range">
+          {([3, 6, 12] as Range[]).map((m) => (
+            <button key={m} type="button" role="radio" aria-checked={months === m} className={`seg-btn ${months === m ? 'on' : ''}`} onClick={() => setMonths(m)}>
+              {m}M
+            </button>
+          ))}
+        </div>
+      </header>
+
+      <section className="stats three">
+        <div className="stat glass">
+          <span className="stat-label">Spent in {months} months</span>
+          <strong className="stat-value">{money(totalExpense)}</strong>
+        </div>
+        <div className="stat glass">
+          <span className="stat-label">Monthly average</span>
+          <strong className="stat-value">{money(Math.round(avg))}</strong>
+        </div>
+        <div className="stat glass">
+          <span className="stat-label">Top category</span>
+          <strong className="stat-value small-value">{cats[0]?.[0] ?? '—'}</strong>
+          <span className="stat-foot muted">{cats[0] ? `${Math.round((cats[0][1] / totalExpense) * 100)}% of spending` : ''}</span>
+        </div>
+      </section>
+
+      <div className="card glass">
+        <div className="card-head">
+          <h2>Income vs spending</h2>
+          <span className="legend-inline">
+            <span className="dot" style={{ background: '#16c79a' }} /> Income <span className="dot" style={{ background: '#ff5d73' }} /> Spent
+          </span>
+        </div>
+        <BarChart
+          labels={buckets.map((b) => b.label)}
+          series={[
+            { label: 'Income', color: '#16c79a', values: buckets.map((b) => b.income) },
+            { label: 'Spent', color: '#ff5d73', values: buckets.map((b) => b.expense) }
+          ]}
+          height={240}
+        />
+      </div>
+
+      <section className="grid-2">
+        <div className="card glass">
+          <div className="card-head">
+            <h2>{focus ? focus : 'By category'}</h2>
+            {focus && (
+              <button className="link" onClick={() => setFocus(null)} type="button">
+                All categories
+              </button>
+            )}
+          </div>
+          {focus ? (
+            <DonutChart labels={subs.map((s) => s[0])} values={subs.map((s) => s[1])} colors={subs.map((_, i) => `hsl(${(i * 47 + 250) % 360} 75% 62%)`)} center={compactMoney(subs.reduce((s, x) => s + x[1], 0))} sub={focus} />
+          ) : null}
+          <ul className="bars">
+            {(focus ? subs : cats).map(([name, value]) => (
+              <li key={name}>
+                <button type="button" onClick={() => !focus && setFocus(name)} disabled={!!focus}>
+                  <span className="bar-label">
+                    <span className="dot" style={{ background: focus ? undefined : categoryColor(name) }} />
+                    {name}
+                  </span>
+                  <span className="bar-value">{money(value)}</span>
+                  <span className="bar-track">
+                    <span className="bar-fill" style={{ width: `${(value / (focus ? subs[0][1] : maxCat)) * 100}%`, background: focus ? '#7c6cff' : categoryColor(name) }} />
+                  </span>
+                </button>
+              </li>
+            ))}
+            {!cats.length && <p className="empty">No spending in this range.</p>}
+          </ul>
+        </div>
+
+        <div className="stack">
+          <div className="card glass">
+            <div className="card-head">
+              <h2>By weekday</h2>
+            </div>
+            <BarChart labels={['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']} series={[{ label: 'Spent', color: '#f59f00', values: weekdays }]} height={170} />
+          </div>
+          <div className="card glass">
+            <div className="card-head">
+              <h2>By account</h2>
+            </div>
+            <ul className="kv">
+              {accounts.map(([name, value]) => (
+                <li key={name}>
+                  <span>{name}</span>
+                  <strong>{money(value)}</strong>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <div className="card glass">
+        <div className="card-head">
+          <h2>Top places</h2>
+          <span className="muted">by total spent</span>
+        </div>
+        <ul className="kv">
+          {merchants.map(([name, m]) => (
+            <li key={name}>
+              <span>
+                {name} <span className="muted small">× {m.n}</span>
+              </span>
+              <strong>{money(m.sum)}</strong>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+}
