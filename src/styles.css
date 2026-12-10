@@ -37,6 +37,9 @@
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --tabbar-h: 64px;
+  /* Space under the tab icons. iPhones reserve 34px for the home bar, but the bar itself
+     only needs ~16px of it, so the icons sit lower and the strip doesn't look empty. */
+  --tabbar-pad: max(8px, calc(var(--safe-bottom) - 16px));
   color-scheme: dark;
 }
 
@@ -249,7 +252,7 @@ button:disabled {
   box-shadow: none;
 }
 .main {
-  padding: 0 14px calc(var(--tabbar-h) + var(--safe-bottom) + 28px);
+  padding: 0 14px calc(var(--tabbar-h) + var(--tabbar-pad) + 28px);
   max-width: 1280px;
   margin: 0 auto;
 }
@@ -318,17 +321,20 @@ button:disabled {
 }
 
 /* tab bar (phones) */
+/* Docked to the bottom edge: the bar's own background fills the iPhone
+   home-indicator area, so no content shows through underneath it. */
 .tabbar {
   position: fixed;
-  left: 10px;
-  right: 10px;
-  bottom: calc(var(--safe-bottom) + 8px);
+  left: 0;
+  right: 0;
+  bottom: 0;
   z-index: 30;
-  height: var(--tabbar-h);
+  height: calc(var(--tabbar-h) + var(--tabbar-pad));
   display: grid;
   grid-template-columns: repeat(5, 1fr);
-  border-radius: 24px;
-  padding: 6px;
+  border-radius: 22px 22px 0 0;
+  border-width: 1px 0 0;
+  padding: 6px 8px var(--tabbar-pad);
   background: var(--tabbar-bg);
   backdrop-filter: blur(28px) saturate(180%);
   -webkit-backdrop-filter: blur(28px) saturate(180%);
@@ -717,7 +723,7 @@ button:disabled {
 .fab {
   position: fixed;
   right: 18px;
-  bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 22px);
+  bottom: calc(var(--tabbar-h) + var(--tabbar-pad) + 22px);
   z-index: 25;
   width: 56px;
   height: 56px;
@@ -1699,7 +1705,7 @@ input[type='datetime-local'] {
   z-index: 55;
   left: 50%;
   transform: translateX(-50%);
-  bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 24px);
+  bottom: calc(var(--tabbar-h) + var(--tabbar-pad) + 24px);
   padding: 8px 16px;
   border-radius: 20px;
   font-size: 13.5px;
@@ -1926,7 +1932,7 @@ textarea:focus {
   z-index: 35;
   left: 12px;
   right: 12px;
-  bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 18px);
+  bottom: calc(var(--tabbar-h) + var(--tabbar-pad) + 18px);
   display: flex;
   align-items: center;
   gap: 6px;
