@@ -2572,3 +2572,34 @@ input::-webkit-date-and-time-value {
     transition: none;
   }
 }
+
+/* per-card Ask AI */
+.rc-actions {
+  grid-template-columns: 1fr 1fr;
+}
+.rc-actions.two {
+  grid-template-columns: 1fr 1fr;
+}
+.ai-btn {
+  color: var(--accent);
+}
+.ask-one-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  border-radius: 12px;
+  background: rgba(var(--ink), 0.05);
+}
+.ask-one-head > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.ask-one-head strong {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

@@ -37,6 +37,7 @@ export function Review() {
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [suggestions, setSuggestions] = useState<Suggestion[] | null>(null);
   const [asking, setAsking] = useState(false);
+  const [askOne, setAskOne] = useState<{ item: ReviewItem; comment: string } | null>(null);
 
   const bridge = { url: settings.bridgeUrl, secret: settings.bridgeSecret };
   const aiReady = settings.demo || bridgeReady(bridge);
@@ -112,17 +113,22 @@ export function Review() {
       toast(`Add a comment for ${missing.map((m) => m.id).join(', ')} so the AI knows what it was.`, 'error');
       return;
     }
+    await runAi(chosen.map((item) => ({ item, comment: selected[item.id].trim() })));
+  };
+
+  /** Sends items with their comments to the AI and opens the check-and-confirm sheet. */
+  const runAi = async (chosen: Array<{ item: ReviewItem; comment: string }>): Promise<boolean> => {
     setAsking(true);
     try {
-      const payload = chosen.map((i) => ({ id: i.id, comment: selected[i.id].trim(), tx: i.tx }));
+      const payload = chosen.map(({ item, comment }) => ({ id: item.id, comment, tx: item.tx }));
       const results = settings.demo && snapshot ? await demoReclassify(payload, snapshot.categories) : await reclassify(bridge, payload);
       setSuggestions(
-        chosen.map((item) => {
+        chosen.map(({ item, comment }) => {
           const r = results.find((x) => x.id === item.id);
           const tx = r?.tx;
           return {
             item,
-            comment: selected[item.id],
+            comment,
             tx,
             input: tx ? lockBankFields(reviewTxToInput(tx), reviewTxToInput(item.tx)) : undefined,
             error: r?.error ?? (tx ? undefined : 'No answer from the AI.'),
@@ -130,11 +136,18 @@ export function Review() {
           };
         })
       );
+      return true;
     } catch (e) {
       toast(e instanceof Error ? e.message : String(e), 'error');
+      return false;
     } finally {
       setAsking(false);
     }
+  };
+
+  const askSingle = async () => {
+    if (!askOne || !askOne.comment.trim()) return;
+    if (await runAi([{ item: askOne.item, comment: askOne.comment.trim() }])) setAskOne(null);
   };
 
   const saveSuggestions = async () => {
@@ -343,6 +356,15 @@ export function Review() {
                       <button className="btn ghost" disabled={!!busy} onClick={() => setEditing({ item, mode: 'edit', initial: input })} type="button">
                         <Icon name="edit" size={16} /> Edit
                       </button>
+                      <button
+                        className="btn ghost ai-btn"
+                        disabled={!!busy || asking || !aiReady}
+                        title={aiReady ? 'Tell the AI what it was and get a new category' : 'Connect the AI bridge in Settings'}
+                        onClick={() => setAskOne({ item, comment: '' })}
+                        type="button"
+                      >
+                        <Icon name="sparkle" size={16} /> Ask AI
+                      </button>
                       <button className="btn primary" disabled={!!busy || !input.category} onClick={() => setConfirm({ action: 'save', items: [{ item, input, edited: false }] })} type="button">
                         <Icon name="check" size={16} /> Save
                       </button>
@@ -432,6 +454,53 @@ export function Review() {
                 : 'Keeps the entry you already made; the SMS is not saved again.'}
             {bridgeReady(bridge) ? ' The Telegram card is updated too.' : ''}
           </p>
+        </Sheet>
+      )}
+
+      {/* Ask AI about one item */}
+      {askOne && (
+        <Sheet
+          open
+          dialog
+          title="Ask AI"
+          onClose={() => setAskOne(null)}
+          footer={
+            <>
+              <span className="spacer" />
+              <button className="btn ghost" onClick={() => setAskOne(null)} type="button">
+                Cancel
+              </button>
+              <button className="btn primary" onClick={askSingle} disabled={asking || !askOne.comment.trim()} type="button">
+                <Icon name="sparkle" size={16} /> {asking ? 'Asking…' : 'Ask AI'}
+              </button>
+            </>
+          }
+        >
+          <div className="ask-one-head">
+            <div>
+              <strong>{askOne.item.merchant || reviewTxToInput(askOne.item.tx).description || askOne.item.id}</strong>
+              <span className="muted small">
+                {dateTimeLabel(reviewTxToInput(askOne.item.tx).time)} · {reviewTxToInput(askOne.item.tx).account}
+              </span>
+            </div>
+            <strong>{money(reviewTxToInput(askOne.item.tx).amount)}</strong>
+          </div>
+          <label className="field">
+            <span>What was it?</span>
+            <textarea
+              rows={3}
+              value={askOne.comment}
+              placeholder="e.g. petrol for bike, blood test for mom, auto fare"
+              onChange={(e) => setAskOne({ ...askOne, comment: e.target.value })}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault();
+                  void askSingle();
+                }
+              }}
+            />
+          </label>
+          <p className="muted small">The AI picks a category from your comment. You can change it before anything is saved; date, amount and account stay as in the SMS.</p>
         </Sheet>
       )}
 

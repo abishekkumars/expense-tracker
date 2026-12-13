@@ -41,6 +41,12 @@ async function call<T>(cfg: BridgeConfig, action: string, payload: Record<string
   } catch {
     throw new Error('Apps Script answered with something other than the bridge. Did you add handleAppBridge_ to doPost and deploy a new version?');
   }
+  // The SMS handler answers with { success, error } and never { ok }: the bridge lines are not live.
+  if (data && typeof data === 'object' && !('ok' in data) && 'success' in data) {
+    throw new Error(
+      'Apps Script treated this as a bank SMS, so the bridge is not active in the deployed version. In Code.gs, put the two handleAppBridge_ lines right after “const rawBody = …” in doPost, save, then Deploy › Manage deployments › Edit › Version: New version › Deploy.'
+    );
+  }
   if (!data.ok) throw new Error(data.error || 'Apps Script returned an error.');
   return data as T;
 }

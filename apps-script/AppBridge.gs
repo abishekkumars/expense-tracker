@@ -11,10 +11,17 @@
  *   1. Add this file to the Apps Script project.
  *   2. Project Settings → Script properties → add
  *        APP_BRIDGE_SECRET = <a long random string>
- *   3. In Code.gs, first lines inside doPost(e), after rawBody is read:
+ *   3. In Code.gs, inside doPost(e), directly after this line:
+ *
+ *        const rawBody = String(e.postData.contents || '').trim();
+ *
+ *      add (before the SMS text is parsed):
  *
  *        const bridged = handleAppBridge_(rawBody);
  *        if (bridged) return bridged;
+ *
+ *      Saving is not enough: the web app keeps running the old code
+ *      until step 4 is done.
  *
  *   4. Deploy → Manage deployments → edit your web app → Version: New
  *      version → Deploy (the URL stays the same).
